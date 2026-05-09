@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI 英文發音練習</title>
+    <style>
+        .correct { color: #2ecc71; font-weight: bold; }
+        .wrong { color: #e74c3c; text-decoration: underline; }
+        .word { margin-right: 5px; display: inline-block; }
+    </style>
+</head>
+<body>
+    <h2>主題：<select id="themeSelect">
+        <option>日常購物</option><option>餐廳點餐</option><option>機場過關</option>
+        <option>職場面試</option><option>商務會議</option><option>觀光旅遊</option>
+        <option>醫療求診</option><option>校園生活</option><option>科技討論</option><option>情緒表達</option>
+    </select></h2>
+    <button onclick="fetchQuestions()">開始出題</button>
+
+    <div id="quizArea" style="margin-top: 20px;"></div>
+
+    <script>
+        let questions = [];
+        const GAS_URL = "你的_GAS_DEPLOY_URL";
+
+        async function fetchQuestions() {
+            const theme = document.getElementById('themeSelect').value;
+            const res = await fetch(GAS_URL, {
+                method: 'POST',
+                body: JSON.stringify({ theme: theme })
+            });
+            const data = await res.json();
+            questions = data.questions;
+            renderQuiz();
+        }
+
+        function renderQuiz() {
+            const container = document.getElementById('quizArea');
+            container.innerHTML = questions.map((q, i) => `
+                <div id="q-${i}">
+                    <p>題目 ${i+1}: <span id="text-${i}">${q}</span></p>
+                    <button onclick="playTTS('${q}')">🔊 聽範例</button>
+                    <button onclick="startASR(${i})">🎤 開始口說</button>
+                    <div id="result-${i}" style="margin-top:10px;"></div>
+                </div><hr>
+            `).join('');
+        }
+
+        function playTTS(text) {
+            const msg = new SpeechSynthesisUtterance(text);
+            msg.lang = 'en-US';
+            window.speechSynthesis.speak(msg);
+        }
+
+        function startASR(index) {
+            const recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+            recognition.lang = 'en-US';
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                compareText(index, transcript);
+            };
+            recognition.start();
+        }
+
+        function compareText(index, spoken) {
+            const original = questions[index].toLowerCase().replace(/[.,!?;]/g, "").split(" ");
+            const userWords = spoken.replace(/[.,!?;]/g, "").split(" ");
+            const resultDiv = document.getElementById(`result-${index}`);
+            
+            let html = "你的回答：";
+            original.forEach((word, i) => {
+                const isCorrect = userWords.includes(word);
+                html += `<span class="word ${isCorrect ? 'correct' : 'wrong'}">${word}</span>`;
+            });
+            resultDiv.innerHTML = html + `<br><small>(辨識結果: ${spoken})</small>`;
+        }
+    </script>
+</body>
+</html>
